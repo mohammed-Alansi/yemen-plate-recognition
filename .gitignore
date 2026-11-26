@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+venv/
+runs/
+preview/
+dataset/
+ai_engine/output/
+ai_engine/test_images/
+best_ocr.pt
