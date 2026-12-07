@@ -4,6 +4,6 @@ venv/
 runs/
 preview/
 dataset/
-ai_engine/output/
+output/
 ai_engine/test_images/
 best_ocr.pt

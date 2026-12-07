@@ -109,15 +109,25 @@ def evaluate(model, loader, show=0):
             exact += (p == t); tot += 1
             errs += edit_distance(p, t); chars += len(t)
             if p != t and len(wrong) < show: wrong.append((t, p))
-    return exact / tot, errs / chars, wrong
+    if tot == 0:
+        return 0.0, 1.0, wrong
+    return exact / tot, errs / max(chars, 1), wrong
 
 # ---------- التدريب ----------
 def main(a):
     random.seed(42); torch.manual_seed(42)
     samples = load_samples(a.data)
-    random.shuffle(samples)
-    n = len(samples); n_tr, n_va = int(.8 * n), int(.1 * n)
-    sets = (samples[:n_tr], samples[n_tr:n_tr + n_va], samples[n_tr + n_va:])
+    if len(samples) < 30:
+        raise SystemExit("العينات قليلة جداً (أقل من 30). صحّح labels.csv أو أضف صوراً.")
+    # تقسيم حسب الصورة الأصلية حتى لا تقع لوحات نفس الصورة في train و test معاً
+    groups = {}
+    for p, t in samples:
+        key = os.path.basename(p).rsplit("_p", 1)[0]
+        groups.setdefault(key, []).append((p, t))
+    keys = sorted(groups); random.shuffle(keys)
+    n = len(keys); n_tr, n_va = int(.8 * n), max(int(.1 * n), 1)
+    pick = lambda ks: [s for k in ks for s in groups[k]]
+    sets = (pick(keys[:n_tr]), pick(keys[n_tr:n_tr + n_va]), pick(keys[n_tr + n_va:]))
     tr, va, te = [DataLoader(PlateDS(s, i == 0), a.bs, shuffle=(i == 0),
                              collate_fn=collate, num_workers=0) for i, s in enumerate(sets)]
     print(f"train={len(sets[0])} val={len(sets[1])} test={len(sets[2])} | device={DEVICE}")
