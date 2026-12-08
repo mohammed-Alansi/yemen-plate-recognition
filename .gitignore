@@ -4,6 +4,11 @@ venv/
 runs/
 preview/
 dataset/
+dataset_synth/
+dataset_clean/
+train_log.txt
+yolo11n.pt
 output/
 ai_engine/test_images/
-best_ocr.pt
+best_ocr*.pt
+ocr_stage1.pt

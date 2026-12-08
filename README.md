@@ -3,31 +3,42 @@
 مشروع Computer Vision: قراءة رقم لوحة المركبة من الصورة وتحويله إلى نص.
 
 ## المعمارية
-صورة ← YOLOv8 (كشف اللوحة) ← قص اللوحة ← CRNN + CTC (قراءة الرقم) ← نص
+صورة ← YOLO (كشف اللوحة) ← قص اللوحة ← CRNN + CTC (قراءة الرقم) ← نص
+
+- **القراءة:** ResNet18 + BiLSTM + CTC على النصف السفلي من اللوحة (المحافظة والرقم بالأرقام اللاتينية). الناتج بصيغة `المحافظة-الرقم` مثل `2-159305`.
 
 ## الملفات
-- `crop_plates.py`: قص اللوحات من صور المركبات
-- `make_labels.py`: توليد تسميات مبدئية
+- `pipeline.py`: التشغيل الكامل على صورة أو مجلد
 - `train_ocr.py`: تدريب نموذج القراءة
-- `pipeline.py`: التشغيل الكامل
+- `synth_plates.py`: توليد لوحات يمنية اصطناعية للتدريب
+- `crop_plates.py`: قص اللوحات من صور مركبات جديدة
 - `plate_best.pt`: نموذج كشف اللوحة
 
 ## التشغيل
 ```
 pip install -r requirements.txt
-
-# 1) تجهيز البيانات
-python crop_plates.py <مجلد صور المركبات>
-python make_labels.py dataset
-python review_labels.py dataset        # مراجعة التسميات يدوياً
-
-# 2) تدريب نموذج القراءة
-python train_ocr.py --data dataset --epochs 60
-
-# 3) التشغيل (يستخدم best_ocr.pt إن وُجد، وإلا EasyOCR)
 python pipeline.py <صورة أو مجلد>
 ```
 النتائج في مجلد `output/`: صورة كل لوحة، وصورة مُعلَّمة بالصندوق والرقم.
+يستخدم `best_ocr.pt` إن وُجد، وإلا EasyOCR.
+
+## التدريب
+البيانات في `dataset/` (تصدير Roboflow: `labels.csv` + `ocr_split.csv`).
+
+التدريب على مرحلتين. التدريب المباشر على الصور الحقيقية يعلق طويلاً
+(يكتب "1-" فقط)، لأن النموذج لا يتعلم من صور ضبابية وهو لا يعرف شكل الأرقام بعد:
+```
+# لوحات اصطناعية: نظيفة للمرحلة 1، ومشوّهة لتُخلط مع الحقيقية في المرحلة 2
+python synth_plates.py --clean --n 3000 --out dataset_clean --seed 1
+python synth_plates.py --n 6000 --out dataset_synth
+
+# المرحلة 1: تعلّم الأرقام من لوحات نظيفة (~13 دقيقة على CPU)
+python train_ocr.py --synth dataset_clean --synth-only --no-aug --const-lr --epochs 8 --weights ocr_stage1.pt
+
+# المرحلة 2: الصور الحقيقية + الاصطناعية المشوّهة (~65 دقيقة على CPU)
+python train_ocr.py --synth dataset_synth --init ocr_stage1.pt --epochs 30 --weights best_ocr.pt
+```
 
 ## الحالة
-نموذج الكشف جاهز. نموذج القراءة: CRNN + CTC، مع EasyOCR كبديل احتياطي.
+على صور الاختبار (85 لوحة لم يرها النموذج): **56.5%** لوحات مقروءة بالكامل، CER 0.159.
+جزء من الأخطاء المتبقية تسميات خاطئة في البيانات أو صور غير مقروءة.

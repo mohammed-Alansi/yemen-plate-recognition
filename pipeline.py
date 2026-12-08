@@ -7,7 +7,7 @@ import os, sys, argparse, re
 import cv2, numpy as np, torch
 from PIL import Image
 from ultralytics import YOLO
-from train_ocr import CRNN, NUM_CLASSES, DEVICE, eval_tf, decode, crop_latin_row
+from train_ocr import CRNN, NUM_CLASSES, DEVICE, eval_tf, decode, crop_latin_row, crop_band
 
 VEHICLES = [2, 3, 5, 7]   # car, motorcycle, bus, truck (أرقام COCO)
 IMG_EXT = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
@@ -45,7 +45,7 @@ def read_text(plate_bgr):
     pil = Image.fromarray(cv2.cvtColor(plate_bgr, cv2.COLOR_BGR2RGB))
     kind, m = _ocr
     if kind == "crnn":
-        x = eval_tf(crop_latin_row(pil.convert("L"))).unsqueeze(0).to(DEVICE)
+        x = eval_tf(crop_band(pil.convert("L"))).unsqueeze(0).to(DEVICE)   # نفس قص التدريب
         return decode(m(x))[0]
     res = m.readtext(np.array(crop_latin_row(pil)), allowlist="0123456789", detail=1)
     res.sort(key=lambda r: r[0][0][0])
