@@ -57,13 +57,15 @@ def clamp(x1, y1, x2, y2, W, H):
     return max(int(x1), 0), max(int(y1), 0), min(int(x2), W), min(int(y2), H)
 
 
-def find_plates(img):
-    """يرجع قائمة صناديق لوحات بإحداثيات الصورة الكاملة: [(x1,y1,x2,y2,conf)]"""
+def find_plates(img, return_vehicles=False):
+    """يرجع قائمة صناديق لوحات بإحداثيات الصورة الكاملة: [(x1,y1,x2,y2,conf)]
+    return_vehicles=True: يرجع أيضاً صناديق المركبات المكتشفة (للواجهة app.py)"""
     H, W = img.shape[:2]
-    out = []
+    out, vehicles = [], []
     # 1) داخل كل مركبة (أدق في الصور البعيدة)
     for v in vehicle_det()(img, classes=VEHICLES, conf=0.4, verbose=False)[0].boxes:
         vx1, vy1, vx2, vy2 = clamp(*v.xyxy[0], W, H)
+        vehicles.append((vx1, vy1, vx2, vy2, float(v.conf[0])))
         car = img[vy1:vy2, vx1:vx2]
         if car.size == 0:
             continue
@@ -77,7 +79,21 @@ def find_plates(img):
     if not out:
         for b in plate_det(img, conf=0.4, verbose=False)[0].boxes:
             out.append((*clamp(*b.xyxy[0], W, H), float(b.conf[0])))
-    return out
+    return (out, vehicles) if return_vehicles else out
+
+
+def draw_box(img, box, text, color=(0, 255, 0)):
+    """صندوق ونص بحجم يتناسب مع الصورة (صور الجوال 4K كان نصها لا يُرى)"""
+    x1, y1, x2, y2 = box[:4]
+    s = max(img.shape[:2]) / 1000
+    th = max(2, int(3 * s))
+    cv2.rectangle(img, (x1, y1), (x2, y2), color, th)
+    if text:
+        fs = 1.1 * s
+        (tw, tht), base = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
+        ty = y1 - 10 if y1 - tht - 20 > 0 else y2 + tht + 20
+        cv2.rectangle(img, (x1, ty - tht - 10), (x1 + tw + 12, ty + base), color, -1)
+        cv2.putText(img, text, (x1 + 6, ty - 4), cv2.FONT_HERSHEY_SIMPLEX, fs, (0, 0, 0), th)
 
 
 def run(image_path, out_dir="output"):
@@ -98,9 +114,7 @@ def run(image_path, out_dir="output"):
         text = read_text(plate)
         found.append({"plate": i, "plate_text": text, "plate_conf": conf,
                       "box": [x1, y1, x2, y2], "file": path})
-        cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 255, 0), 2)
-        cv2.putText(vis, text or "?", (x1, max(y1 - 8, 20)),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 255, 0), 2)
+        draw_box(vis, (x1, y1, x2, y2), text or "?")
         print(f"{os.path.basename(image_path)} [{i}] {text}  (conf={conf:.2f})")
 
     cv2.imwrite(os.path.join(out_dir, f"{name}_result.jpg"), vis)

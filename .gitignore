@@ -10,3 +10,4 @@ train_log.txt
 output/
 ai_engine/test_images/
 ocr_stage1.pt
+test_cars/

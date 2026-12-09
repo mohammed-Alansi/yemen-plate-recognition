@@ -4,3 +4,4 @@ ultralytics>=8.3
 opencv-python
 pillow
 easyocr
+gradio
